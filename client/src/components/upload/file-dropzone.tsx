@@ -2,13 +2,32 @@ import { useCallback } from "react";
 import { useDropzone } from "react-dropzone";
 import { UploadCloud } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useTauri } from "@/hooks/use-tauri";
+import NativeFileSelector from "./native-file-selector";
+import type { TauriFileInfo } from "@/hooks/use-tauri";
 
 interface FileDropzoneProps {
   onFilesSelected: (files: File[]) => void;
+  onNativeFilesSelected?: (files: TauriFileInfo[]) => void;
   className?: string;
 }
 
-export default function FileDropzone({ onFilesSelected, className }: FileDropzoneProps) {
+export default function FileDropzone({ 
+  onFilesSelected, 
+  onNativeFilesSelected,
+  className 
+}: FileDropzoneProps) {
+  const isTauri = useTauri();
+  
+  // If we're in Tauri desktop mode and have native file handling, show native selector
+  if (isTauri && onNativeFilesSelected) {
+    return (
+      <NativeFileSelector
+        onFilesSelected={onNativeFilesSelected}
+        className={className}
+      />
+    );
+  }
   const onDrop = useCallback((acceptedFiles: File[]) => {
     onFilesSelected(acceptedFiles);
   }, [onFilesSelected]);
@@ -38,9 +57,11 @@ export default function FileDropzone({ onFilesSelected, className }: FileDropzon
       <input {...getInputProps()} data-testid="file-input" />
       <UploadCloud className="w-16 h-16 text-muted-foreground mx-auto mb-4" />
       <h4 className="text-lg font-medium text-foreground mb-2">
-        {isDragActive ? "Drop MCR files here" : "Drop MCR files here"}
+        {isDragActive ? "Drop MCR files here" : "Web File Upload"}
       </h4>
-      <p className="text-muted-foreground mb-4">or click to browse your computer</p>
+      <p className="text-muted-foreground mb-4">
+        Drag & drop files here or click to browse
+      </p>
       <div className="flex justify-center space-x-4 mb-4">
         <span className="inline-flex items-center px-2 py-1 rounded-full text-xs bg-primary/10 text-primary">
           .mcr
@@ -52,7 +73,11 @@ export default function FileDropzone({ onFilesSelected, className }: FileDropzon
           .nc
         </span>
       </div>
-      <p className="text-sm text-muted-foreground">Maximum file size: 50MB</p>
+      <div className="text-sm text-muted-foreground space-y-1">
+        <p>Maximum file size: 50MB</p>
+        <p>📤 Files uploaded to server</p>
+        <p>🌐 Web browser compatible</p>
+      </div>
     </div>
   );
 }

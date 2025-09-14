@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useMcrFiles } from "@/hooks/use-mcr-files";
 import { useToast } from "@/hooks/use-toast";
+import { useTauriFileOperations } from "@/hooks/use-tauri";
 import { apiRequest } from "@/lib/api";
 import { 
   Zap, 
@@ -19,7 +20,8 @@ import {
   Download, 
   Eye,
   Shuffle,
-  Settings
+  Settings,
+  HardDrive
 } from "lucide-react";
 import type { McrFile } from "@shared/schema";
 
@@ -53,6 +55,7 @@ interface OptimizationResult {
 export default function Optimization() {
   const { toast } = useToast();
   const { data: files = [] } = useMcrFiles();
+  const { isTauri, exportFile } = useTauriFileOperations();
   
   const [selectedFileId, setSelectedFileId] = useState<string>("");
   const [optimizationResult, setOptimizationResult] = useState<OptimizationResult | null>(null);
@@ -278,10 +281,37 @@ export default function Optimization() {
               <CardHeader>
                 <div className="flex items-center justify-between">
                   <CardTitle>Optimization Results</CardTitle>
-                  <Badge className="bg-emerald-500/10 text-emerald-500">
-                    <Check className="w-4 h-4 mr-2" />
-                    Completed
-                  </Badge>
+                  <div className="flex items-center gap-2">
+                    <Badge className="bg-emerald-500/10 text-emerald-500">
+                      <Check className="w-4 h-4 mr-2" />
+                      Completed
+                    </Badge>
+                    {isTauri && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={async () => {
+                          try {
+                            const filename = `optimized_${selectedFile?.filename || 'file'}_${new Date().toISOString().split('T')[0]}.mcr`;
+                            const savedPath = await exportFile(filename, optimizationResult.optimizedContent);
+                            toast({
+                              title: "Export successful",
+                              description: `Optimized file saved to ${savedPath}`,
+                            });
+                          } catch (error: any) {
+                            toast({
+                              title: "Export failed",
+                              description: error.message,
+                              variant: "destructive",
+                            });
+                          }
+                        }}
+                      >
+                        <HardDrive className="w-4 h-4 mr-2" />
+                        Export Optimized File
+                      </Button>
+                    )}
+                  </div>
                 </div>
               </CardHeader>
               <CardContent className="space-y-6">

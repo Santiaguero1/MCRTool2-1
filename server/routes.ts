@@ -17,7 +17,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
   if (!mockUser) {
     console.log("Creating mock user for development...");
     await storage.createUser({
-      id: mockUserId,
       username: "demo_user",
       email: "demo@example.com",
       password: "demo_password" // This is just for development
@@ -185,6 +184,110 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json(file);
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch MCR file" });
+    }
+  });
+
+  // Native file import endpoint (for Tauri desktop app)
+  app.post("/api/mcr-files/import-native", async (req, res) => {
+    try {
+      const user = (req as any).user;
+      const { files, projectId, autoAnalysis } = req.body;
+
+      if (!files || !Array.isArray(files) || files.length === 0) {
+        return res.status(400).json({ message: "No files provided" });
+      }
+
+      const importedFiles = [];
+
+      for (const fileData of files) {
+        // Validate file data structure
+        if (!fileData.filename || !fileData.content || typeof fileData.size !== 'number') {
+          return res.status(400).json({ 
+            message: `Invalid file data for '${fileData.filename || 'unknown'}'` 
+          });
+        }
+
+        // Validate file content is not empty
+        if (fileData.size === 0 || !fileData.content.trim()) {
+          return res.status(400).json({ 
+            message: `File '${fileData.filename}' is empty` 
+          });
+        }
+
+        // Validate file size (50MB limit)
+        if (fileData.size > 50 * 1024 * 1024) {
+          return res.status(400).json({ 
+            message: `File '${fileData.filename}' exceeds 50MB limit` 
+          });
+        }
+
+        const format = fileData.filename.split('.').pop()?.toLowerCase() || 'unknown';
+        
+        // Validate content is readable text (check for binary content)
+        if (fileData.content.includes('\0')) {
+          return res.status(400).json({ 
+            message: `File '${fileData.filename}' appears to be binary, only text files are allowed` 
+          });
+        }
+        
+        const mcrFileData = insertMcrFileSchema.parse({
+          filename: fileData.filename,
+          originalName: fileData.filename,
+          content: fileData.content,
+          size: fileData.size,
+          format,
+          projectId: projectId || null,
+          userId: user.id,
+          analysisStatus: autoAnalysis === true ? 'queued' : 'pending',
+          validationStatus: 'pending'
+        });
+
+        const savedFile = await storage.createMcrFile(mcrFileData);
+
+        // Auto-analyze if requested
+        if (autoAnalysis === true) {
+          // Start analysis asynchronously
+          setImmediate(async () => {
+            try {
+              // Update status to analyzing before starting
+              await storage.updateMcrFile(savedFile.id, { analysisStatus: 'analyzing' });
+              await analyzeFile(savedFile.id, fileData.content, fileData.filename);
+            } catch (error) {
+              console.error(`Analysis failed for file ${savedFile.id}:`, error);
+              // Ensure status is updated to failed on error
+              await storage.updateMcrFile(savedFile.id, { analysisStatus: 'failed' });
+            }
+          });
+        }
+
+        importedFiles.push(savedFile);
+
+        // Log the import
+        await storage.createSystemLog({
+          userId: user.id,
+          action: "import_native",
+          resource: "mcr_file",
+          resourceId: savedFile.id,
+          details: { 
+            filename: fileData.filename, 
+            size: fileData.size,
+            format,
+            autoAnalysis: autoAnalysis === true
+          }
+        });
+      }
+
+      res.status(201).json({
+        message: `Successfully imported ${importedFiles.length} file(s)`,
+        files: importedFiles
+      });
+    } catch (error) {
+      console.error("Native file import error:", error);
+      if (error instanceof z.ZodError) {
+        res.status(400).json({ message: "Invalid file data", errors: error.errors });
+      } else {
+        res.status(500).json({ message: "Failed to import files" });
+      }
     }
   });
 

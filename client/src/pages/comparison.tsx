@@ -6,9 +6,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useMcrFiles } from "@/hooks/use-mcr-files";
 import { useToast } from "@/hooks/use-toast";
+import { useTauriFileOperations } from "@/hooks/use-tauri";
 import { apiRequest } from "@/lib/api";
 import DiffViewer from "@/components/comparison/diff-viewer";
-import { GitCompare, Plus, Minus, Edit, Percent } from "lucide-react";
+import { GitCompare, Plus, Minus, Edit, Percent, FileText, HardDrive } from "lucide-react";
 import type { McrFile, Comparison } from "@shared/schema";
 
 interface ComparisonResult {
@@ -27,6 +28,7 @@ export default function ComparisonPage() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const { data: files = [] } = useMcrFiles();
+  const { isTauri, exportReport } = useTauriFileOperations();
   
   const [originalFileId, setOriginalFileId] = useState<string>("");
   const [modifiedFileId, setModifiedFileId] = useState<string>("");
@@ -197,7 +199,35 @@ export default function ComparisonPage() {
               {/* Comparison Summary */}
               <Card className="mt-6" data-testid="comparison-summary">
                 <CardHeader>
-                  <CardTitle className="text-sm font-medium">Key Differences Summary</CardTitle>
+                  <div className="flex items-center justify-between">
+                    <CardTitle className="text-sm font-medium">Key Differences Summary</CardTitle>
+                    {isTauri && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={async () => {
+                          try {
+                            const reportContent = `# MCR File Comparison Report\n\n## Files Compared\n- Original: ${originalFile?.filename}\n- Modified: ${modifiedFile?.filename}\n\n## Statistics\n- Added Lines: ${comparisonResult.details.addedLines}\n- Removed Lines: ${comparisonResult.details.removedLines}\n- Modified Lines: ${comparisonResult.details.modifiedLines}\n- Similarity: ${comparisonResult.details.similarity.toFixed(1)}%\n\n## Summary\n${comparisonResult.details.summary}\n\n## Generated on: ${new Date().toLocaleString()}`;
+                            const filename = `comparison_${originalFile?.filename || 'file1'}_vs_${modifiedFile?.filename || 'file2'}_${new Date().toISOString().split('T')[0]}.md`;
+                            const savedPath = await exportReport(filename, reportContent);
+                            toast({
+                              title: "Export successful",
+                              description: `Comparison report saved to ${savedPath}`,
+                            });
+                          } catch (error: any) {
+                            toast({
+                              title: "Export failed",
+                              description: error.message,
+                              variant: "destructive",
+                            });
+                          }
+                        }}
+                      >
+                        <HardDrive className="w-4 h-4 mr-2" />
+                        Export Report
+                      </Button>
+                    )}
+                  </div>
                 </CardHeader>
                 <CardContent>
                   <p className="text-sm text-muted-foreground">

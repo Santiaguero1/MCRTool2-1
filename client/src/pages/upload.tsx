@@ -9,7 +9,8 @@ import { useToast } from "@/hooks/use-toast";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useProjects } from "@/hooks/use-projects";
 import FileDropzone from "@/components/upload/file-dropzone";
-import { FileText, Check, X, Eye } from "lucide-react";
+import { FileText, Check, X, Eye, Monitor, Globe, HardDrive, Upload as UploadIcon } from "lucide-react";
+import { useTauri, type TauriFileInfo } from "@/hooks/use-tauri";
 
 interface UploadedFile {
   id: string;
@@ -23,6 +24,7 @@ export default function Upload() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const { data: projects = [] } = useProjects();
+  const isTauri = useTauri();
   
   const [uploadedFiles, setUploadedFiles] = useState<UploadedFile[]>([]);
   const [selectedProject, setSelectedProject] = useState<string>("");
@@ -60,6 +62,7 @@ export default function Upload() {
     },
   });
 
+  // Handle web file uploads (original functionality)
   const handleFilesSelected = async (files: File[]) => {
     // Add files to upload queue
     const newFiles: UploadedFile[] = files.map((file, index) => ({
@@ -117,6 +120,96 @@ export default function Upload() {
     }
   };
 
+  // Handle native Tauri file imports
+  const handleNativeFilesSelected = async (files: TauriFileInfo[]) => {
+    // Convert native files to upload format
+    const newFiles: UploadedFile[] = files.map((file, index) => ({
+      id: `native_${Date.now()}_${index}`,
+      filename: file.filename,
+      size: file.size,
+      status: 'uploading' as const,
+      progress: 0,
+    }));
+
+    setUploadedFiles(prev => [...prev, ...newFiles]);
+
+    // Simulate progress updates
+    const progressInterval = setInterval(() => {
+      setUploadedFiles(prev => prev.map(file => {
+        if (newFiles.some(nf => nf.id === file.id) && file.status === 'uploading') {
+          const newProgress = Math.min(file.progress + Math.random() * 20, 95);
+          return { ...file, progress: newProgress };
+        }
+        return file;
+      }));
+    }, 500);
+
+    try {
+      // Prepare file data for the server
+      const fileDataArray = files.map(file => ({
+        filename: file.filename,
+        content: file.content,
+        size: file.size,
+        path: file.path
+      }));
+
+      // Call the native import endpoint
+      const response = await fetch("/api/mcr-files/import-native", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          files: fileDataArray,
+          projectId: selectedProject || null,
+          autoAnalysis: autoAnalysis,
+        }),
+        credentials: "include",
+      });
+
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.message || "Native import failed");
+      }
+
+      const result = await response.json();
+
+      // Complete progress
+      setUploadedFiles(prev => prev.map(file => {
+        if (newFiles.some(nf => nf.id === file.id)) {
+          return { ...file, status: 'completed', progress: 100 };
+        }
+        return file;
+      }));
+
+      // Invalidate queries to refresh data
+      queryClient.invalidateQueries({ queryKey: ["/api/mcr-files"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/analytics"] });
+      
+      toast({
+        title: "Import successful",
+        description: result.message || `${files.length} file(s) imported successfully from local system.`,
+      });
+      
+    } catch (error: any) {
+      // Mark files as error
+      setUploadedFiles(prev => prev.map(file => {
+        if (newFiles.some(nf => nf.id === file.id)) {
+          return { ...file, status: 'error', progress: 0 };
+        }
+        return file;
+      }));
+      
+      toast({
+        title: "Import failed",
+        description: error.message || "Failed to import files",
+        variant: "destructive",
+      });
+    } finally {
+      clearInterval(progressInterval);
+    }
+  };
+
   const removeFile = (id: string) => {
     setUploadedFiles(prev => prev.filter(file => file.id !== id));
   };
@@ -133,11 +226,29 @@ export default function Upload() {
     <div className="space-y-6" data-testid="upload-page">
       <Card data-testid="upload-card">
         <CardHeader>
-          <CardTitle>Upload MCR Files</CardTitle>
+          <div className="flex items-center justify-between">
+            <CardTitle className="flex items-center gap-2">
+              {isTauri ? (
+                <><HardDrive className="w-5 h-5" />Desktop File Import</>
+              ) : (
+                <><UploadIcon className="w-5 h-5" />Web File Upload</>
+              )}
+            </CardTitle>
+            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+              {isTauri ? (
+                <><Monitor className="w-4 h-4" />Desktop Mode</>
+              ) : (
+                <><Globe className="w-4 h-4" />Web Mode</>
+              )}
+            </div>
+          </div>
         </CardHeader>
         <CardContent className="space-y-6">
-          {/* File Drop Zone */}
-          <FileDropzone onFilesSelected={handleFilesSelected} />
+          {/* File Selection - Native or Web */}
+          <FileDropzone 
+            onFilesSelected={handleFilesSelected}
+            onNativeFilesSelected={isTauri ? handleNativeFilesSelected : undefined}
+          />
 
           {/* File Queue */}
           {uploadedFiles.length > 0 && (
