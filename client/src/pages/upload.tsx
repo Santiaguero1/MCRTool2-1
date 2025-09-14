@@ -11,6 +11,7 @@ import { useProjects } from "@/hooks/use-projects";
 import FileDropzone from "@/components/upload/file-dropzone";
 import { FileText, Check, X, Eye, Monitor, Globe, HardDrive, Upload as UploadIcon } from "lucide-react";
 import { useTauri, type TauriFileInfo } from "@/hooks/use-tauri";
+import { UnifiedAPI } from "@/lib/api";
 
 interface UploadedFile {
   id: string;
@@ -32,6 +33,11 @@ export default function Upload() {
 
   const uploadMutation = useMutation({
     mutationFn: async (formData: FormData) => {
+      // In Tauri mode, this should not be used - use native file import instead
+      if (isTauri) {
+        throw new Error('Use native file import in desktop mode');
+      }
+      
       const response = await fetch("/api/mcr-files/upload", {
         method: "POST",
         body: formData,
@@ -46,8 +52,8 @@ export default function Upload() {
       return response.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/mcr-files"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/analytics"] });
+      queryClient.invalidateQueries({ queryKey: ["mcr-files"] });
+      queryClient.invalidateQueries({ queryKey: ["analytics"] });
       toast({
         title: "Upload successful",
         description: "Files have been uploaded and analysis started.",

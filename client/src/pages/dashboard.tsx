@@ -17,7 +17,7 @@ import {
   BarChart3
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
-import { apiRequest } from "@/lib/api";
+import { UnifiedAPI } from "@/lib/api";
 import AnalysisChart from "@/components/charts/analysis-chart";
 
 interface Analytics {
@@ -52,11 +52,13 @@ export default function Dashboard() {
   const [timeRange, setTimeRange] = useState("7d");
   
   const { data: analytics, isLoading: analyticsLoading } = useQuery<Analytics>({
-    queryKey: ["/api/analytics"],
+    queryKey: ["analytics"],
+    queryFn: () => UnifiedAPI.getAnalytics(),
   });
 
   const { data: logs = [], isLoading: logsLoading } = useQuery<SystemLog[]>({
-    queryKey: ["/api/system-logs"],
+    queryKey: ["system-logs"],
+    queryFn: () => UnifiedAPI.getSystemLogs(),
   });
 
   const quickActions = [

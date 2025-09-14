@@ -1,6 +1,7 @@
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from "recharts";
 import { useQuery } from "@tanstack/react-query";
 import { Skeleton } from "@/components/ui/skeleton";
+import { UnifiedAPI } from "@/lib/api";
 
 interface TimeseriesData {
   date: string;
@@ -32,14 +33,8 @@ function formatChartData(data: TimeseriesData[]) {
 
 export default function AnalysisChart({ timeRange = "7d" }: AnalysisChartProps) {
   const { data, isLoading, error } = useQuery<TimeseriesData[]>({
-    queryKey: ["/api/analytics/timeseries", timeRange],
-    queryFn: async () => {
-      const response = await fetch(`/api/analytics/timeseries?range=${timeRange}`);
-      if (!response.ok) {
-        throw new Error("Failed to fetch timeseries data");
-      }
-      return response.json();
-    },
+    queryKey: ["analytics-timeseries", timeRange],
+    queryFn: () => UnifiedAPI.getTimeseriesAnalytics(timeRange),
   });
 
   if (isLoading) {

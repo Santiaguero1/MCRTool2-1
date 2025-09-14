@@ -10,7 +10,7 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { useMcrFiles } from "@/hooks/use-mcr-files";
 import { useToast } from "@/hooks/use-toast";
 import { useTauriFileOperations } from "@/hooks/use-tauri";
-import { apiRequest } from "@/lib/api";
+import { UnifiedAPI } from "@/lib/api";
 import { 
   Zap, 
   Clock, 
@@ -72,14 +72,14 @@ export default function Optimization() {
   });
 
   const { data: selectedFile } = useQuery<McrFile>({
-    queryKey: ["/api/mcr-files", selectedFileId],
+    queryKey: ["mcr-files", selectedFileId],
+    queryFn: () => UnifiedAPI.getMcrFile(selectedFileId),
     enabled: !!selectedFileId,
   });
 
   const optimizeMutation = useMutation({
     mutationFn: async (data: { fileId: string; options: OptimizationOptions }) => {
-      const response = await apiRequest("POST", `/api/mcr-files/${data.fileId}/optimize`, data.options);
-      return response.json();
+      return await UnifiedAPI.optimizeMcrFile(data.fileId, data.options);
     },
     onSuccess: (data: OptimizationResult) => {
       setOptimizationResult(data);

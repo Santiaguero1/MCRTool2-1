@@ -10,7 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useProjects } from "@/hooks/use-projects";
 import { useToast } from "@/hooks/use-toast";
-import { apiRequest } from "@/lib/api";
+import { UnifiedAPI } from "@/lib/api";
 import { 
   Plus, 
   Search, 
@@ -42,11 +42,10 @@ export default function Projects() {
 
   const createProjectMutation = useMutation({
     mutationFn: async (projectData: InsertProject) => {
-      const response = await apiRequest("POST", "/api/projects", projectData);
-      return response.json();
+      return await UnifiedAPI.createProject(projectData);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/projects"] });
+      queryClient.invalidateQueries({ queryKey: ["projects"] });
       setIsCreateDialogOpen(false);
       setNewProject({ name: "", description: "", status: "active" });
       toast({
@@ -65,11 +64,10 @@ export default function Projects() {
 
   const updateProjectMutation = useMutation({
     mutationFn: async ({ id, ...data }: { id: string } & Partial<InsertProject>) => {
-      const response = await apiRequest("PUT", `/api/projects/${id}`, data);
-      return response.json();
+      return await UnifiedAPI.updateProject(id, data);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/projects"] });
+      queryClient.invalidateQueries({ queryKey: ["projects"] });
       toast({
         title: "Project updated",
         description: "Project has been updated successfully.",
@@ -86,10 +84,10 @@ export default function Projects() {
 
   const deleteProjectMutation = useMutation({
     mutationFn: async (id: string) => {
-      await apiRequest("DELETE", `/api/projects/${id}`);
+      await UnifiedAPI.deleteProject(id);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/projects"] });
+      queryClient.invalidateQueries({ queryKey: ["projects"] });
       toast({
         title: "Project deleted",
         description: "Project has been deleted successfully.",

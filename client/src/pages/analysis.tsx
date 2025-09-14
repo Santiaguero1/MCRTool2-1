@@ -6,7 +6,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useMcrFiles } from "@/hooks/use-mcr-files";
 import { useToast } from "@/hooks/use-toast";
-import { apiRequest } from "@/lib/api";
+import { UnifiedAPI } from "@/lib/api";
 import CodePreview from "@/components/mcr/code-preview";
 import { 
   Layers, 
@@ -28,22 +28,23 @@ export default function Analysis() {
   const [selectedFileId, setSelectedFileId] = useState<string>("");
 
   const { data: selectedFile } = useQuery<McrFile>({
-    queryKey: ["/api/mcr-files", selectedFileId],
+    queryKey: ["mcr-files", selectedFileId],
+    queryFn: () => UnifiedAPI.getMcrFile(selectedFileId),
     enabled: !!selectedFileId,
   });
 
   const { data: patterns = [] } = useQuery<Pattern[]>({
-    queryKey: ["/api/mcr-files", selectedFileId, "patterns"],
+    queryKey: ["mcr-files", selectedFileId, "patterns"],
+    queryFn: () => UnifiedAPI.getPatternsByFile(selectedFileId),
     enabled: !!selectedFileId,
   });
 
   const analyzeMutation = useMutation({
     mutationFn: async (fileId: string) => {
-      const response = await apiRequest("POST", `/api/mcr-files/${fileId}/analyze`);
-      return response.json();
+      return await UnifiedAPI.analyzeMcrFile(fileId);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/mcr-files"] });
+      queryClient.invalidateQueries({ queryKey: ["mcr-files"] });
       toast({
         title: "Analysis completed",
         description: "File analysis has been completed successfully.",
@@ -60,13 +61,10 @@ export default function Analysis() {
 
   const applyPatternFix = useMutation({
     mutationFn: async (patternId: string) => {
-      const response = await apiRequest("PATCH", `/api/patterns/${patternId}`, {
-        applied: true
-      });
-      return response.json();
+      return await UnifiedAPI.updatePattern(patternId, { applied: true });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/mcr-files", selectedFileId, "patterns"] });
+      queryClient.invalidateQueries({ queryKey: ["mcr-files", selectedFileId, "patterns"] });
       toast({
         title: "Pattern fix applied",
         description: "Optimization has been applied successfully.",

@@ -31,10 +31,8 @@
   "bundle": {
     "active": true,
     "category": "DeveloperTool",
-    "copyright": "",
-    "deb": {
-      "depends": []
-    },
+    "copyright": "Copyright © 2025 MCR Compare Tool",
+    "publisher": "MCR Compare Tool Team",
     "externalBin": [],
     "icon": [
       "icons/32x32.png",
@@ -43,22 +41,38 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ],
-    "identifier": "com.mcrcomparetool.dev",
-    "longDescription": "A desktop application for analyzing and optimizing Manufacturing Control Resource (MCR) files with human-readable output",
+    "longDescription": "A desktop application for analyzing and optimizing Manufacturing Control Resource (MCR) files with human-readable output, side-by-side comparison, and optimization suggestions.",
+    "linux": {
+      "deb": {
+        "depends": [],
+        "section": "utils",
+        "priority": "optional"
+      },
+      "rpm": {
+        "epoch": 0,
+        "release": "1"
+      }
+    },
     "macOS": {
       "entitlements": null,
       "exceptionDomain": "",
       "frameworks": [],
-      "providerShortName": null,
-      "signingIdentity": null
+      "providerShortName": "MCRCompareTool",
+      "signingIdentity": null,
+      "minimumSystemVersion": "10.13"
     },
     "resources": [],
     "shortDescription": "MCR file analysis and optimization tool",
-    "targets": ["app"],
+    "targets": ["deb", "rpm", "appimage", "msi", "dmg"],
     "windows": {
       "certificateThumbprint": null,
       "digestAlgorithm": "sha256",
-      "timestampUrl": ""
+      "timestampUrl": "",
+      "nsis": {
+        "template": null,
+        "languages": ["English"],
+        "displayLanguageSelector": false
+      }
     }
   },
   "plugins": {}

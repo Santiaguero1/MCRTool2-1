@@ -7,7 +7,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useMcrFiles } from "@/hooks/use-mcr-files";
 import { useToast } from "@/hooks/use-toast";
 import { useTauriFileOperations } from "@/hooks/use-tauri";
-import { apiRequest } from "@/lib/api";
+import { UnifiedAPI } from "@/lib/api";
 import DiffViewer from "@/components/comparison/diff-viewer";
 import { GitCompare, Plus, Minus, Edit, Percent, FileText, HardDrive } from "lucide-react";
 import type { McrFile, Comparison } from "@shared/schema";
@@ -35,27 +35,29 @@ export default function ComparisonPage() {
   const [comparisonResult, setComparisonResult] = useState<ComparisonResult | null>(null);
 
   const { data: originalFile } = useQuery<McrFile>({
-    queryKey: ["/api/mcr-files", originalFileId],
+    queryKey: ["mcr-files", originalFileId],
+    queryFn: () => UnifiedAPI.getMcrFile(originalFileId),
     enabled: !!originalFileId,
   });
 
   const { data: modifiedFile } = useQuery<McrFile>({
-    queryKey: ["/api/mcr-files", modifiedFileId],
+    queryKey: ["mcr-files", modifiedFileId],
+    queryFn: () => UnifiedAPI.getMcrFile(modifiedFileId),
     enabled: !!modifiedFileId,
   });
 
   const { data: comparisons = [] } = useQuery<Comparison[]>({
-    queryKey: ["/api/comparisons"],
+    queryKey: ["comparisons"],
+    queryFn: () => UnifiedAPI.getComparisons(),
   });
 
   const compareMutation = useMutation({
     mutationFn: async (data: { originalFileId: string; modifiedFileId: string }) => {
-      const response = await apiRequest("POST", "/api/comparisons", data);
-      return response.json();
+      return await UnifiedAPI.createComparison(data.originalFileId, data.modifiedFileId);
     },
     onSuccess: (data: ComparisonResult) => {
       setComparisonResult(data);
-      queryClient.invalidateQueries({ queryKey: ["/api/comparisons"] });
+      queryClient.invalidateQueries({ queryKey: ["comparisons"] });
       toast({
         title: "Comparison completed",
         description: "Files have been compared successfully.",
